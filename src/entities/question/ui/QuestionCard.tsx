@@ -120,37 +120,41 @@ export function QuestionCard({
 
   return (
     <div id={q.id} className="card scroll-mt-6 p-4">
+      {/* 첫째 줄: 누가 누구에게(+ 넘어온 경로) · 오른쪽에 상태와 시간. 배지는 역할과 상태에만 쓴다 */}
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge tone={ROLE[q.askerRole].tone}>
           {q.askerRole === "PM" ? "PM" : `${ROLE[q.askerRole].label} 에이전트`}
         </Badge>
         <ArrowRight size={13} className="text-ink-400" aria-label="질문 대상" />
         <Badge tone={ROLE[q.targetRole].tone}>{ROLE[q.targetRole].label}</Badge>
-        {q.reroutedFrom && <Badge tone="neutral">{ROLE[q.reroutedFrom].label}에서 넘어옴</Badge>}
-        {/* 기획 단계 질문은 태스크가 없다 — 만료는 넘어갈 태스크 없이 닫힘(가정으로 확정 포함) */}
-        {q.status === "expired" && !q.taskId ? (
-          <Badge tone="neutral">답 없이 닫힘</Badge>
-        ) : (
-          <Badge tone={STATUS[q.status].tone}>{STATUS[q.status].label}</Badge>
-        )}
-        {/* 상담 초안이 있으면 몇 개를 코드에서 확인했는지 */}
-        {q.status === "pending" && q.draft && (
-          <Badge tone="info">
-            {q.questions.filter((x) => q.draft?.decided[x.question]).length}/{q.questions.length} 코드에서 확인
-          </Badge>
-        )}
-        {STAGE[q.stage] && <Badge tone="brand">{STAGE[q.stage]}</Badge>}
-        {taskHref ? (
-          <Link href={taskHref} className="min-w-0 flex-1 truncate text-[13px] font-medium hover:underline">
-            {taskTitle ?? "태스크 보기"}
-          </Link>
-        ) : (
-          <span className="flex-1" />
-        )}
-        <span className="text-[11.5px] text-ink-500" title={fmtDateTime(q.createdAt)}>
-          {relTime(q.createdAt)}
+        {q.reroutedFrom && <span className="text-[12px] text-ink-500">{ROLE[q.reroutedFrom].label}에서 넘어옴</span>}
+        <span className="ml-auto flex items-center gap-1.5">
+          {/* 기획 단계 질문은 태스크가 없다 — 만료는 넘어갈 태스크 없이 닫힘(가정으로 확정 포함) */}
+          {q.status === "expired" && !q.taskId ? (
+            <Badge tone="neutral">답 없이 닫힘</Badge>
+          ) : (
+            <Badge tone={STATUS[q.status].tone}>{STATUS[q.status].label}</Badge>
+          )}
+          <span className="text-[11.5px] text-ink-500" title={fmtDateTime(q.createdAt)}>
+            {relTime(q.createdAt)}
+          </span>
         </span>
       </div>
+      {/* 둘째 줄: 이 질문이 어디서 나왔는지. 없으면 줄을 그리지 않는다 */}
+      {(taskHref || STAGE[q.stage]) && (
+        <div className="mt-1.5 flex min-w-0 items-center gap-1.5 text-[12.5px] text-ink-500">
+          {taskHref && (
+            <>
+              <span className="shrink-0">태스크</span>
+              <Link href={taskHref} className="min-w-0 truncate font-medium text-ink-900 hover:underline">
+                {taskTitle ?? "태스크 보기"}
+              </Link>
+            </>
+          )}
+          {taskHref && STAGE[q.stage] && <span aria-hidden>·</span>}
+          {STAGE[q.stage] && <span className="shrink-0">{STAGE[q.stage]}</span>}
+        </div>
+      )}
       {q.routedBy.startsWith("fallback:") && (
         <p className="mt-1.5 text-[11.5px] text-ink-500">자동 분류에 실패해 대표에게 왔습니다</p>
       )}
