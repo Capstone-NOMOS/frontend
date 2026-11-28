@@ -9,6 +9,7 @@ export {
   useStartProject,
   useUnassignMember,
   useUpdateProjectSettings,
+  useUpdateRoutingRules,
 } from "./api/projectMutations";
 export { ProjectStatusBadge } from "./ui/ProjectStatusBadge";
 export { ProjectErrorView } from "./ui/ProjectErrorView";

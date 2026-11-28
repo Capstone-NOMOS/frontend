@@ -160,6 +160,8 @@ export function describeEvent(e: ProjectEvent, l: EventLookup): { text: string; 
       const mode = after?.questionMode === "experiment" ? " · 실험 모드" : "";
       return { text: `질문 중계 ${after?.questionRelay === false ? "끔" : "켬"}${mode}`, tone: "default" };
     }
+    case "ROUTING_RULES_UPDATED":
+      return { text: p.after ? "질문 라우팅 규칙 변경" : "질문 라우팅 규칙 삭제", tone: "default" };
     case "QUESTION_ASKED":
       return {
         text: `${str("askerRole") === "PM" ? "PM" : (ROLE[str("askerRole")] ?? "에이전트")} → ${ROLE[str("targetRole")] ?? "자기 소관"} 질문 · ${questionOf()}`,

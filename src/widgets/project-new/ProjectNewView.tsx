@@ -32,10 +32,6 @@ const PROMPTS: Record<Step, string> = {
   extras: "마감일과 질문 중계를 정할 수 있습니다. 둘 다 선택입니다.",
 };
 
-// 서버가 아직 필수로 받는다(adr/0022). 화면에서는 묻지 않는다 — BE가 선택값으로 바꾸면 지운다
-const AUTONOMY_PRESET = "L2";
-const PM_BUDGET_USD = 100;
-
 export function ProjectNewView() {
   // AuthGate 안쪽이므로 me와 orgId가 있다
   const me = useCurrentUser().me!;
@@ -441,8 +437,7 @@ function Extras({
       {
         name: form.name,
         repoIds: form.repoIds,
-        autonomyPreset: AUTONOMY_PRESET,
-        pmBudgetUsd: PM_BUDGET_USD,
+        // 레벨·PM 예산은 보내지 않는다 — 서버 기본값 L2·$100 (adr/0022)
         // <input type="date">는 YYYY-MM-DD 문자열을 준다. Date로 바꾸지 않는다(타임존)
         ...(deadline && { deadline }),
         // 생략하면 켜짐
