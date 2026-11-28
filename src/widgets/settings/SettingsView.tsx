@@ -30,6 +30,7 @@ import {
   useStartProject,
   useUnassignMember,
   useUpdateProjectSettings,
+  useUpdateRoutingRules,
 } from "@/entities/project";
 import { TEAM_ROLE_META, TeamRoleBadge, useTasks } from "@/entities/task";
 import { useCurrentUser } from "@/entities/user";
@@ -98,6 +99,14 @@ export function SettingsView({ projectId }: { projectId: string }) {
       />
 
       <QuestionRelaySection projectId={projectId} project={project} editable={isRep && !started} />
+
+      {/* 저장된 규칙이 바뀌면(다른 탭·저장 후 다시 읽기) 입력 칸을 새로 채운다 */}
+      <RoutingRulesSection
+        key={JSON.stringify(project.routingRules)}
+        projectId={projectId}
+        project={project}
+        editable={isRep && open}
+      />
 
       <StartSection projectId={projectId} project={project} members={members} isRep={isRep} />
 
@@ -395,6 +404,149 @@ function QuestionRelaySection({
             <li key={w}>{w}</li>
           ))}
         </ul>
+      )}
+      {update.isError && <p className="mt-2 text-[12.5px] text-forbidden">{errorMessage(update.error)}</p>}
+    </section>
+  );
+}
+
+type RuleKey = "COMMON" | "PM" | "FRONTEND" | "BACKEND";
+type Rules = Partial<Record<RuleKey, string>>;
+
+// 예시 문장은 BE가 준 것 — 입력 전 안내로만 보여 준다
+const RULE_FIELDS: { key: RuleKey; label: string; hint: string; example: string }[] = [
+  {
+    key: "COMMON",
+    label: "공통 규칙",
+    hint: "모든 역할에 적용되는 기준",
+    example:
+      "질문을 받은 역할이 개발하다가 스스로 정할 수 있으면 그 역할이 답한다. 화면은 모습·문구·배치는 PM, 동작은 FE. 제한값은 서비스 정책이면 PM, 기술적 이유면 BE.",
+  },
+  {
+    key: "PM",
+    label: "PM이 정하는 것",
+    hint: "",
+    example:
+      "기능 범위와 우선순위, 정책, 서비스 규칙(요금·점수·순위 계산), 콘텐츠, 화면의 모습·문구·표시 형식·목록 순서",
+  },
+  {
+    key: "FRONTEND",
+    label: "FE가 정하는 것",
+    hint: "",
+    example:
+      "목록을 나눠 보여 주는 방식과 한 번에 불러올 개수, 다시 불러올 때, 화면 이동, 오류 상황의 화면 동작, 프론트 기술",
+  },
+  {
+    key: "BACKEND",
+    label: "BE가 정하는 것",
+    hint: "",
+    example: "DB 구조, 인증·세션, API 응답 형식과 에러 코드, 입력값 검증, 서버 계산 방식, 보안·성능 제한값",
+  },
+];
+
+const RULE_MAX = 2000;
+
+/**
+ * 대표 전용, 시작 뒤에도 바꿀 수 있다(끝난 프로젝트만 잠김). 팀원은 읽기만.
+ * 평소에는 읽기 화면이고, 대표가 "수정"을 눌러야 입력 칸이 열린다 — 규칙을 가볍게 바꾸지 않도록
+ */
+function RoutingRulesSection({
+  projectId,
+  project,
+  editable,
+}: {
+  projectId: string;
+  project: Schemas["Project"];
+  editable: boolean;
+}) {
+  const update = useUpdateRoutingRules(projectId);
+  const saved: Rules = project.routingRules ?? {};
+  const empty = RULE_FIELDS.every(({ key }) => !saved[key]);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState<Rules>(saved);
+  const value = (k: RuleKey) => draft[k] ?? "";
+  const dirty = RULE_FIELDS.some(({ key }) => value(key).trim() !== (saved[key] ?? ""));
+
+  // 빈 칸은 null로 보내 서버가 지우게 한다
+  const save = () =>
+    update.mutate(
+      { rules: Object.fromEntries(RULE_FIELDS.map(({ key }) => [key, value(key).trim() || null])) },
+      { onSuccess: () => setEditing(false) },
+    );
+  const cancel = () => {
+    setDraft(saved);
+    update.reset();
+    setEditing(false);
+  };
+
+  return (
+    <section className="card p-5">
+      <SectionTitle
+        action={
+          // 수정 버튼 자리가 그대로 취소·저장으로 바뀐다
+          editing ? (
+            <span className="flex gap-2">
+              <Button variant="ghost" size="sm" disabled={update.isPending} onClick={cancel}>
+                취소
+              </Button>
+              <Button size="sm" disabled={!dirty || update.isPending} onClick={save}>
+                {update.isPending ? "저장하는 중…" : "저장"}
+              </Button>
+            </span>
+          ) : (
+            editable && (
+              <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                {empty ? "규칙 작성" : "수정"}
+              </Button>
+            )
+          )
+        }
+      >
+        질문 라우팅 규칙
+      </SectionTitle>
+      <p className="text-[13px] text-ink-700">
+        에이전트 질문을 PM·FE·BE 중 누가 정할지 판단하는 기준입니다. 적은 문장이 모든 라우터에 똑같이 들어가며, 저장한
+        뒤 들어오는 질문부터 적용됩니다.
+      </p>
+      {editing && (
+        <p className="mt-1.5 text-[12.5px] text-human">저장하면 이후 들어오는 질문의 담당이 이 기준으로 정해집니다.</p>
+      )}
+
+      <div className="mt-4 space-y-4">
+        {RULE_FIELDS.map(({ key, label, hint, example }) => (
+          <div key={key}>
+            <div className="mb-1.5 flex items-baseline justify-between gap-2">
+              <h3 className="text-[13.5px] font-semibold">
+                {label}
+                {hint && <span className="ml-2 text-[12.5px] font-normal text-ink-500">{hint}</span>}
+              </h3>
+              {editing && (
+                <span className="text-[12px] text-ink-400">
+                  {value(key).length}/{RULE_MAX}
+                </span>
+              )}
+            </div>
+            {editing ? (
+              <Textarea
+                rows={3}
+                maxLength={RULE_MAX}
+                value={value(key)}
+                onChange={(e) => setDraft((d) => ({ ...d, [key]: e.target.value }))}
+                disabled={update.isPending}
+                placeholder={`예) ${example}`}
+                aria-label={label}
+              />
+            ) : saved[key] ? (
+              <p className="text-[13px] whitespace-pre-wrap text-ink-900">{saved[key]}</p>
+            ) : (
+              <p className="text-[13px] text-ink-400">규칙 없음</p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {!editable && (
+        <p className="mt-3 text-[12.5px] text-ink-500">대표가 바꿀 수 있습니다. 끝난 프로젝트는 바꿀 수 없습니다.</p>
       )}
       {update.isError && <p className="mt-2 text-[12.5px] text-forbidden">{errorMessage(update.error)}</p>}
     </section>

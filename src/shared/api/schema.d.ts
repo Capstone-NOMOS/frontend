@@ -3707,10 +3707,16 @@ export interface paths {
                      */
                     "application/json": {
                         name: string;
-                        /** @description L1 | L2 | L3 | L4 */
-                        autonomyPreset: string;
-                        /** @description PM 예산. 필수 — PM은 NOMOS 키로 돌아 비용을 우리가 부담한다. */
-                        pmBudgetUsd: number;
+                        /**
+                         * @description L1 | L2 | L3 | L4. 생략하면 L2.
+                         * @default L2
+                         */
+                        autonomyPreset?: string;
+                        /**
+                         * @description PM 예산(USD). 생략하면 100 — PM은 NOMOS 키로 돌아 비용을 우리가 부담한다.
+                         * @default 100
+                         */
+                        pmBudgetUsd?: number;
                         /** @description 프로젝트 전체 상한 (선택) */
                         budgetUsd?: number;
                         /** @example 2026-12-31 */
@@ -4094,6 +4100,110 @@ export interface paths {
                 };
             };
         };
+        trace?: never;
+    };
+    "/projects/{projectId}/routing-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 팀별 질문 라우팅 규칙 (대표 전용)
+         * @description 에이전트 질문을 어느 역할에게 보낼지 정하는 팀의 기준 문장(039). 역할마다(PM·FRONTEND·BACKEND)와 공통(COMMON) 칸이 있고, 각 2000자까지.
+         *     질문이 올 때 이 문장이 라우터 입력에 들어가 세 라우터가 같은 기준으로 판정한다.
+         *     **시작 뒤에도 바꿀 수 있다**(권한이 아니라 판정 기준이다). 끝난 프로젝트는 409 `PROJECT_NOT_OPEN`.
+         *     빈 문장·null인 칸은 지우고, `rules: null`이면 전부 지운다. 바뀌면 이벤트 `ROUTING_RULES_UPDATED`(전·후 원문). 같은 규칙이면 그대로 돌려준다.
+         *     규칙이 있는 동안의 판정은 라우터 이름(routedBy)에 `+team-<해시>`가 붙어 규칙 전·후 판정이 섞이지 않는다.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @example {{PROJECT_ID}} */
+                    projectId: components["parameters"]["ProjectId"];
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    /**
+                     * @example {
+                     *       "rules": {
+                     *         "COMMON": "질문을 받은 역할이 개발하다가 스스로 정할 수 있으면 그 역할이 답한다. 화면은 모습·문구·배치는 PM, 동작은 FE.",
+                     *         "PM": "기능 범위와 우선순위, 정책, 서비스 규칙, 콘텐츠, 화면의 모습·문구·표시 형식",
+                     *         "FRONTEND": "목록을 나눠 보여 주는 방식, 다시 불러올 때, 화면 이동, 오류 화면 동작",
+                     *         "BACKEND": "DB 구조, 인증·세션, API 응답 형식, 입력값 검증, 서버 계산 방식"
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @description 칸마다 문장(2000자까지). 빈 문장·null인 칸은 지운다. rules 자체가 null이면 전부 지운다 */
+                        rules: {
+                            COMMON?: string | null;
+                            PM?: string | null;
+                            FRONTEND?: string | null;
+                            BACKEND?: string | null;
+                        } | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description 바뀐 프로젝트(routingRules 포함) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["Project"];
+                        };
+                    };
+                };
+                /** @description 대표가 아님 */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "NOT_REPRESENTATIVE",
+                         *         "message": "only the representative can change routing rules"
+                         *       }
+                         *     }
+                         */
+                        "application/json": unknown;
+                    };
+                };
+                /** @description 끝난 프로젝트 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        /**
+                         * @example {
+                         *       "error": {
+                         *         "code": "PROJECT_NOT_OPEN",
+                         *         "message": "project is completed"
+                         *       }
+                         *     }
+                         */
+                        "application/json": unknown;
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/projects/{projectId}/start": {
@@ -8957,6 +9067,20 @@ export interface components {
              *     시작(G1) 전에만 바꾼다
              */
             autoMerge: boolean;
+            /**
+             * @description 팀별 질문 라우팅 규칙(039). 에이전트 질문을 누구에게 보낼지 정하는 기준 문장 — 질문이 올 때 라우터(Claude·OpenAI·Jev)에 똑같이 들어간다.
+             *     null이면 규칙 없음(기본 설명만으로 판정). 비어 있지 않은 칸만 담긴다. 바꾸는 API는 `PUT /projects/{projectId}/routing-rules`
+             */
+            routingRules: {
+                /** @description 역할에 딸리지 않은 공통 원칙·헷갈릴 때의 기준 */
+                COMMON?: string;
+                /** @description PM(대표)이 정하는 것 */
+                PM?: string;
+                /** @description FE가 정하는 것 */
+                FRONTEND?: string;
+                /** @description BE가 정하는 것 */
+                BACKEND?: string;
+            } | null;
         };
         RepoListItem: {
             /** Format: uuid */
@@ -9103,6 +9227,13 @@ export interface components {
             contract?: {
                 featureKey: string;
                 summary: string | null;
+            } | null;
+            /** @description 질문할 때 그 프로젝트의 팀별 라우팅 규칙(039) — 규칙이 없었으면 이 필드가 없다 */
+            teamRules?: {
+                COMMON?: string;
+                PM?: string;
+                FRONTEND?: string;
+                BACKEND?: string;
             } | null;
         };
         /**

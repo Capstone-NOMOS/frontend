@@ -122,6 +122,19 @@ export function useUpdateProjectSettings(projectId: string) {
 }
 
 /**
+ * 대표 전용. 팀별 질문 라우팅 규칙 — 시작 뒤에도 바꿀 수 있고, 끝난 프로젝트만 409 PROJECT_NOT_OPEN.
+ * 빈 칸·null은 서버가 지운다. 저장 뒤 들어오는 질문부터 적용된다
+ */
+export function useUpdateRoutingRules(projectId: string) {
+  return useMutation({
+    mutationFn: (body: RequestBody<"/projects/{projectId}/routing-rules", "put">) =>
+      apiFetch<Schemas["Project"]>(`/projects/${projectId}/routing-rules`, { method: "PUT", body }),
+    onSuccess: useInvalidateProject(projectId),
+    onError: useRefetchOnStale(projectId),
+  });
+}
+
+/**
  * G1. 대표 전용. 이 순간부터 에이전트가 태스크를 가져간다.
  * 422 PROJECT_START_INVALID는 details에 이유가 전부 온다 (errorDetails)
  */
