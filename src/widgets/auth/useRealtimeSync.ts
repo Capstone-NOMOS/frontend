@@ -47,7 +47,8 @@ const PROJECT_TOPICS: Record<string, (projectId: string) => QueryKey[]> = {
   specs: (id) => [specKeys.list(id)],
   contracts: (id) => [contractKeys.list(id)],
   room: (id) => [roomKeys.project(id)],
-  // 기획 단계 질문에 답하면 초안·계약의 답 대기 수(pendingQuestionCount)가 바뀐다
+  // 기획 단계 질문에 답하면 초안·계약의 답 대기 수(pendingQuestionCount)가 바뀐다.
+  // 질문 줄(QUESTION_*)은 서버가 room 신호를 같이 보낸다
   questions: (id) => [questionKeys.all, planKeys.project(id), contractKeys.list(id)],
 };
 
