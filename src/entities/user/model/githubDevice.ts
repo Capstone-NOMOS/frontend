@@ -16,6 +16,13 @@ export type GithubDeviceState =
   | { step: "connected"; githubLogin: string }
   | { step: "error"; error: unknown };
 
+const GITHUB_DEVICE_URI = "https://github.com/login/device";
+
+/** 서버가 준 주소를 href에 그대로 넣지 않는다 — GitHub가 아니면(javascript: 등) 기본 주소로 바꾼다 */
+export function safeVerificationUri(uri: string): string {
+  return uri.startsWith("https://github.com/") ? uri : GITHUB_DEVICE_URI;
+}
+
 /**
  * GitHub Device Flow. start → 사용자가 verificationUri에서 userCode 입력 → interval초마다 poll.
  * poll은 진행 중에도 200이고 data.status로 분기한다 (HTTP 에러가 아니다).
@@ -51,7 +58,12 @@ export function useGithubDeviceFlow({ onConnected }: { onConnected?: () => void 
     if (id !== run.current) return;
 
     const expiresAt = Date.now() + code.expiresIn * 1000;
-    setState({ step: "waiting", userCode: code.userCode, verificationUri: code.verificationUri, expiresAt });
+    setState({
+      step: "waiting",
+      userCode: code.userCode,
+      verificationUri: safeVerificationUri(code.verificationUri),
+      expiresAt,
+    });
 
     const poll = async (intervalSec: number) => {
       if (id !== run.current) return;
